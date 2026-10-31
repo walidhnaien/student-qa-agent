@@ -1,0 +1,21 @@
+{
+  "servers": {
+    "student-qa-jira": {
+      "type": "stdio",
+      "command": "C:\\Python314\\python.exe",
+      "args": [
+        "${workspaceFolder}\\MCP\\jira_server.py"
+      ]
+    },
+    "student-qa-jenkins": {
+      "type": "stdio",
+      "command": "C:\\Python314\\python.exe",
+      "args": [
+        "${workspaceFolder}\\MCP\\jenkins_server.py"
+      ],
+      "env": {
+        "JENKINS_USER": "student-qa-admin"
+      }
+    }
+  }
+}

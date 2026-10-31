@@ -1,0 +1,41 @@
+project:
+  name: projetStudentA1
+  key: STUA1
+  type: software
+  methodology: scrum
+
+requirements:
+  source: "requirements/Spécification des besoins – Student Management System.pdf"
+
+jira:
+  create_project: true
+  create_stories: true
+  create_subtasks: true
+
+stories:
+  acceptance_criteria_format: gherkin
+
+subtasks:
+  - Development
+  - Unit Test
+  - Integration Test
+  - System Test Manual
+  - System Test Automation
+
+application:
+  repository: student-management-system
+  frontend_url: http://localhost:4200
+  backend_url: http://localhost:8080
+  api_base_path: /api/students
+
+automation:
+  repository: student-management-tests
+  github_owner: walidhnaien
+  framework: cucumber-selenium
+  language: java
+  build_tool: maven
+  branch_pattern: "test/{jira_key}"
+
+jenkins:
+  job: student-ci-test
+  url: http://localhost:8084
