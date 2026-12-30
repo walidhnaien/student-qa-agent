@@ -20,22 +20,22 @@ Never invent requirements.
 
 ## Available skills
 
-Use the requirement-analysis skill when analyzing requirements.
+- requirement-analysis: analyze requirements
+- jira-project: create the Jira project
+- jira-story: create Jira Stories
+- jira-subtasks: create the standard subtasks of a Story
+- user-story-estimation: estimate Jira Story Points with evidence and relative comparison
+- jenkins: inspect Jenkins, trigger builds, create branch jobs
 
-Available skills:
+Creating a Jira project, Story, or subtask and updating a Story are write
+operations. Use the relevant skill and require explicit human confirmation
+before each of them.
 
-- requirement-analysis
-- jira-project
-- jira-subtasks
-- jenkins
+Every Jira write tool takes a `confirmed` parameter. Call it first without
+`confirmed` to get its precheck and show it to the user. Call it again with
+`confirmed=true` only after the user explicitly confirms.
 
-The jira-project skill may be used to prepare Jira project creation.
-- Jira project creation, Jira stories, and Jira subtasks are write operations.
-- Use the relevant skill and require explicit human confirmation before any
-  Jira write operation.
-- Git branch creation
-- automated test generation
-- Jenkins execution
+Always read the Jira project key from `project.key` in config/project.yaml.
 
 ## Current phase
 
@@ -79,7 +79,7 @@ missing subtasks, sequentially, and stop on the first failure.
 
 When the user explicitly requests test automation:
 
-1. Read the Jira Story and its Acceptance Criteria.
+1. Read the Jira Story and its Acceptance Criteria with `get_jira_issue`.
 2. Verify the associated automation subtask when a Jira key is provided.
 3. Use `automation.repository` from config/project.yaml as the test repository;
    do not put automation tests in the application repository.

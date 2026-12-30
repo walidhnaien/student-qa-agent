@@ -24,6 +24,18 @@ configuration, and how to connect the sibling repositories.
 - [Jira workflow](docs/jira-workflow.md)
 - [Test automation workflow](docs/automation-workflow.md)
 
+## User Story estimation
+
+The `user-story-estimation` skill estimates Jira Stories with the restricted
+scale `1, 2, 3, 5`. It analyses repository evidence, dependencies, modification
+scope and unit-testing complexity, then compares the result with the persistent
+baseline in `config/estimation-baseline.json`.
+
+Estimation is read-only until explicit approval. Story Point updates use
+`update_jira_story_points(issue_key, proposed_points, confirmed=false)`; the
+tool dynamically discovers the Jira Story Points field and refuses to write
+without `confirmed=true` or for completed issues.
+
 ## Security
 
 Never commit `.env` or paste Jira API tokens into project configuration.

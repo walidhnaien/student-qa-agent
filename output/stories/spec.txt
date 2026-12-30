@@ -1,0 +1,244 @@
+Spécification des besoins – Student
+Management System
+Version 1.0 – 23 octobre 2026 Sources : README du dépôt GitHub walidhnaien/student-
+management-system et captures d'écran de l'interface (formulaire de création, liste des
+étudiants). Les fichiers du dossier docs (USER_STORIES.md, API.md, etc.) n'ont pas pu
+être consultés : les points non couverts par le README et les captures sont signalés
+comme hypothèses ou points à clarifier.
+1. Introduction
+1.1 Objet du document
+Ce document décrit les besoins fonctionnels et non fonctionnels de l'application Student
+Management System, afin de servir de référence pour la conception, le développement et
+la conception des cas de test.
+1.2 Contexte et objectifs
+Student Management System est une application pédagogique de gestion des étudiants.
+Elle permet de créer, consulter et supprimer des étudiants, avec validation des données
+saisies et persistance dans une base de données.
+Objectifs :
+Offrir une interface web simple pour gérer une liste d'étudiants.
+Exposer une API REST consommée par l'interface.
+Conserver les données de manière durable.
+Fournir une base testable (tests d'acceptation Cucumber / Selenium).
+1.3 Périmètre
+Dans le périmètre : création, validation, liste, actualisation et suppression d'étudiants ;
+persistance ; déploiement par conteneurs ; tests automatisés.
+Hors périmètre (non mentionné dans le README, à confirmer) : modification d'un
+étudiant, authentification, gestion des rôles, recherche, pagination, import/export.
+Spéciﬁcation des besoins – Student Management System
+Page 1 of 8
+2. Architecture et environnement
+Flux : Navigateur → Angular + Nginx → API REST Spring Boot → PostgreSQL.
+3. Acteurs
+4. Besoins fonctionnels
+4.1 Liste des exigences
+Couche Technologie Accès
+Interface web Angular servi par Nginx http://localhost:4200
+API REST Spring Boot http://localhost:8080 (endpoint
+/api/students)
+Base de données PostgreSQL localhost:5432
+Déploiement Docker et docker
+compose
+–
+Tests
+d'acceptation
+Cucumber / Selenium
+(Maven)
+–
+Acteur Description
+Utilisateur (gestionnaire) Personne qui utilise l'interface pour créer,
+consulter et supprimer des étudiants. Aucun rôle
+distinct n'est mentionné dans le README.
+Testeur Exécute les tests Cucumber / Selenium et les
+requêtes Postman.
+Administrateur technique Déploie et exploite l'application (Docker, variables
+d'environnement).
+ID Exigence Priorité
+EF-01 Le système doit permettre de créer un étudiant via
+un formulaire « Créer un étudiant » comportant
+quatre champs : Prénom, Nom, Email et Classe, et
+un bouton « Créer l'étudiant ».
+Haute
+Spéciﬁcation des besoins – Student Management System
+Page 2 of 8
+4.2 User stories et critères d'acceptation
+US-01 – Créer un étudiant En tant qu'utilisateur, je souhaite créer un étudiant afin de
+l'ajouter à la liste.
+Scénario : Création d'un étudiant avec des données valides
+  Étant donné que je suis sur la page de gestion des étudiants
+  Lorsque je renseigne tous les champs obligatoires avec des valeurs valides
+  Et que je soumets le formulaire
+  Alors l'étudiant est enregistré
+  Et il apparaît dans la liste des étudiants
+US-02 – Valider les champs En tant qu'utilisateur, je souhaite être averti des erreurs de
+saisie afin de corriger mes données avant l'enregistrement.
+ID Exigence Priorité
+EF-02 Le système doit valider les champs du formulaire
+avant l'enregistrement et afficher des messages
+d'erreur explicites.
+Haute
+EF-03 Le système doit afficher la liste des étudiants
+enregistrés sous forme de tableau (colonnes ID,
+Prénom, Nom, Email, Classe, Action), avec un
+message « Chargement... » pendant la récupération
+des données.
+Haute
+EF-04 Le système doit permettre d'actualiser la liste via
+un bouton « Actualiser » pour refléter l'état courant
+des données.
+Moyenne
+EF-05 Le système doit permettre de supprimer un
+étudiant via un bouton « Supprimer » présent sur
+chaque ligne de la liste.
+Haute
+EF-06 Le système doit persister les données dans
+PostgreSQL, de sorte qu'elles soient conservées
+après un redémarrage des services.
+Haute
+EF-07 Le système doit exposer une API REST pour les
+opérations sur les étudiants (/api/students).
+Haute
+Spéciﬁcation des besoins – Student Management System
+Page 3 of 8
+Scénario : Soumission avec un champ obligatoire vide
+  Étant donné que je suis sur le formulaire de création
+  Lorsque je laisse un champ obligatoire vide
+  Et que je soumets le formulaire
+  Alors un message d'erreur est affiché
+  Et aucun étudiant n'est créé
+US-03 – Lister les étudiants En tant qu'utilisateur, je souhaite consulter la liste des
+étudiants afin de connaître les étudiants enregistrés.
+Scénario : Affichage de la liste
+  Étant donné que des étudiants existent dans le système
+  Lorsque j'ouvre la page de gestion des étudiants
+  Alors la liste affiche tous les étudiants enregistrés
+US-04 – Actualiser la liste En tant qu'utilisateur, je souhaite actualiser la liste afin de voir
+les données les plus récentes.
+Scénario : Actualisation de la liste
+  Étant donné que la liste des étudiants est affichée
+  Lorsque je demande l'actualisation de la liste
+  Alors la liste est rechargée depuis le serveur
+US-05 – Supprimer un étudiant En tant qu'utilisateur, je souhaite supprimer un étudiant
+afin de retirer une entrée devenue inutile ou erronée.
+Scénario : Suppression d'un étudiant
+  Étant donné qu'un étudiant figure dans la liste
+  Lorsque je supprime cet étudiant
+  Alors il disparaît de la liste
+  Et il n'existe plus dans la base de données
+US-06 – Conserver les données En tant qu'utilisateur, je souhaite que mes données soient
+conservées afin de les retrouver après un redémarrage.
+Scénario : Persistance après redémarrage
+  Étant donné qu'un étudiant a été créé
+  Lorsque les services sont arrêtés puis redémarrés (sans suppression des 
+volumes)
+  Alors l'étudiant est toujours présent dans la liste
+Spéciﬁcation des besoins – Student Management System
+Page 4 of 8
+5. Besoins non fonctionnels
+Le README ne précise aucune valeur chiffrée. Les cibles ci-dessous sont des
+propositions à valider.
+ID Catégorie Exigence
+ENF-01 Déploiement L'application doit pouvoir être lancée par la
+commande docker compose up -d --build à partir
+d'un fichier .env copié depuis .env.example.
+ENF-02 Portabilité L'application doit fonctionner sous Windows, Linux
+et macOS via Docker.
+ENF-03 Configuration Les paramètres sensibles (accès base de données,
+etc.) doivent être externalisés dans des variables
+d'environnement, jamais codés en dur.
+ENF-04 Performance (proposition) Le chargement de la liste et les opérations de
+création et de suppression devraient répondre en
+moins de 2 secondes dans des conditions
+normales.
+ENF-05 Ergonomie (proposition) L'interface doit être claire, avec des retours
+visibles après chaque action (succès ou erreur).
+ENF-06 Compatibilité (proposition) L'interface doit fonctionner sur les versions
+récentes de Chrome, Firefox et Edge.
+ENF-07 Fiabilité Une erreur de l'API ou de la base de données doit
+produire un message compréhensible, sans
+plantage de l'interface.
+ENF-08 Maintenabilité Le dépôt doit être documenté (installation,
+déploiement, architecture, API, tests, dépannage)
+et suivre des conventions de contribution.
+ENF-09 Testabilité Les fonctionnalités principales doivent être
+couvertes par des tests automatisés Cucumber /
+Selenium et par une collection Postman pour l'API.
+ENF-10 Intégration continue Le dépôt comporte des workflows GitHub Actions ;
+les tests devraient s'y exécuter automatiquement.
+Spéciﬁcation des besoins – Student Management System
+Page 5 of 8
+6. Interfaces
+6.1 Interface utilisateur (Angular, port 4200)
+Formulaire « Créer un étudiant » : champs Prénom, Nom, Email et Classe (texte
+d'exemple affiché dans les champs : student@test.com, QA Training), bouton « Créer
+l'étudiant », messages de validation.
+Section « Liste des étudiants » : tableau avec les colonnes ID, Prénom, Nom, Email,
+Classe et Action ; message « Chargement... » pendant le chargement.
+Bouton « Actualiser » placé au-dessus du tableau.
+Bouton « Supprimer » dans la colonne Action de chaque ligne.
+6.2 API REST (Spring Boot, port 8080)
+Base : /api/students. Le README ne détaille pas les routes ; on s'attend à des opérations
+de création, de lecture de la liste et de suppression, à confirmer dans docs/API.md.
+6.3 Base de données (PostgreSQL, port 5432)
+Stockage des étudiants. Des scripts SQL sont présents dans le dossier sql du dépôt.
+Modèle de données d'un étudiant, d'après l'interface :
+Opération Méthode HTTP attendue (hypothèse)
+Lister les étudiants GET /api/students
+Créer un étudiant POST /api/students
+Supprimer un étudiant DELETE /api/students/{id}
+Champ Saisie Exemple observé Remarque
+ID Généré par le système, non
+saisi
+38 Identifiant numérique
+affiché dans la liste
+Prénom Texte libre Walid Obligatoire : à
+confirmer
+Nom Texte libre Hnaien Obligatoire : à
+confirmer
+Email Texte, exemple affiché :
+student@test.com
+hnaien@gmail.com Format et unicité : à
+confirmer
+Spéciﬁcation des besoins – Student Management System
+Page 6 of 8
+7. Règles de gestion et contraintes
+RG-01 : un étudiant n'est enregistré que si tous les champs obligatoires sont valides
+(EF-02).
+RG-02 : la suppression d'un étudiant le retire définitivement de la base.
+RG-03 : la commande docker compose down conserve les données ; docker compose
+down -v les supprime.
+Contrainte technique : stack imposée Angular, Spring Boot, PostgreSQL, Docker.
+8. Points à clarifier
+Champ Saisie Exemple observé Remarque
+Classe Texte libre (pas de liste visible),
+exemple affiché : QA Training
+GEN AI, QA
+Automation
+Valeurs possibles : à
+confirmer
+# Question
+1 Les champs visibles sont Prénom, Nom, Email et
+Classe : lesquels sont obligatoires, et la Classe est-
+elle une saisie libre ou une liste de valeurs ?
+2 Quelles sont les règles de validation précises
+(formats, longueurs, unicité de l'e-mail) ?
+3 La modification d'un étudiant est-elle prévue ?
+4 Une confirmation est-elle demandée avant la
+suppression ?
+5 Y a-t-il une authentification ou plusieurs rôles ?
+6 La liste doit-elle prévoir tri, recherche ou
+pagination ?
+7 Quelles sont les cibles de performance et de
+volumétrie attendues ?
+8 Quels messages d'erreur doivent être affichés
+(langue, texte) ?
+Spéciﬁcation des besoins – Student Management System
+Page 7 of 8
+9. Traçabilité avec les tests
+Exigence User story Vérification
+EF-01, EF-02 US-01, US-02 Cucumber / Selenium, Postman
+EF-03, EF-04 US-03, US-04 Cucumber / Selenium
+EF-05 US-05 Cucumber / Selenium, Postman
+EF-06 US-06 Test manuel ou automatisé de redémarrage
+EF-07 – Collection Postman
+Spéciﬁcation des besoins – Student Management System
+Page 8 of 8

@@ -1,0 +1,60 @@
+4. Créer les Stories
+
+Avec la skill jira-story, crée dans Jira les Stories de output/stories/backlog.md. Montre-moi d'abord les prechecks et le nombre de Stories, puis attends ma confirmation.
+
+Puis : Je confirme la création des 6 Stories dans STUA4
+
+5. Créer les sous-tâches
+
+Avec la skill jira-subtasks, prépare les sous-tâches définies dans config/project.yaml pour chacune des 6 Stories créées. Affiche un tableau Story / sous-tâches et le total, puis attends ma confirmation.
+
+Le total attendu est de 30 (6 × 5). Puis : Je confirme la création des 30 sous-tâches
+
+6. Contrôler
+
+Relis chaque Story avec get_jira_issue et vérifie qu'elle a ses critères d'acceptation et ses 5 sous-tâches. Ne modifie rien.
+Automatisation (US-01 comme exemple)
+
+Notez la clé Jira de US-01 : elle devrait être STUA4-1. Sinon, remplacez-la dans les demandes suivantes.
+
+7. Préparer le plan
+
+Phase 3. Lis STUA4-1 avec get_jira_issue et vérifie que la sous-tâche System Test Automation existe. Inspecte ensuite C:\istqb\GENAI\student-management-tests (framework, conventions, tests existants). Propose un plan : scénario Gherkin, fichiers à créer ou modifier, sélecteurs utilisés. N'écris rien pour l'instant.
+
+8. Écrire le test
+
+Le plan est validé. Dans student-management-tests, vérifie avec git status qu'il n'y a pas de modification en cours, crée la branche test/STUA4-1, puis implémente le test. Ne modifie pas l'application. Ne fais ni commit ni push.
+
+9. Exécuter le test en local
+
+Démarrez d'abord l'application (http://localhost:4200 doit répondre).
+
+Exécute mvn clean test -Dheadless=true dans student-management-tests et résume le résultat. En cas d'échec, explique la cause avant de corriger. N'affaiblis pas les assertions pour faire passer le test.
+
+Ce test crée un vrai étudiant dans la base, sans nettoyage automatique.
+
+10. Commit et push
+
+Montre-moi git status et le diff complet. Après ma confirmation, fais un commit "STUA4-1 Add automated test for student creation" et pousse la branche test/STUA4-1.
+Jenkins
+
+Jenkins doit tourner sur http://localhost:8084. La branche doit être poussée et le dépôt GitHub public, car l'outil le consulte sans se connecter.
+
+11. Créer le job
+
+Prépare le job Jenkins pour STUA4-1 et la branche test/STUA4-1 avec create_branch_test_job. Montre-moi le precheck et attends ma confirmation.
+
+Vérifiez que le precheck contient Creation allowed: YES, puis : Je confirme la création du job
+
+12. Lancer le build
+
+Prépare le lancement du job student-ci-test-test-STUA4-1 sur la branche test/STUA4-1. Montre-moi le JENKINS_BUILD_PRECHECK complet et attends ma confirmation.
+
+Puis : Je confirme le lancement du build
+
+Consultez le résultat dans Jenkins : les outils de statut de l'agent ne lisent que le job principal student-ci-test, pas ce nouveau job.
+
+Conseils
+Automatisez une Story à la fois. Pour US-02, reprenez les étapes 7 à 12 avec sa clé, après être revenu sur la branche principale.
+Les clés ne se suivront pas si les sous-tâches de US-01 sont créées avant US-02. En créant d'abord toutes les Stories (étape 4), vous devriez obtenir STUA4-1 à STUA4-6.
+Surveillez vos crédits avec /usage : les étapes 7 à 9 seront les plus coûteuses. Tapez /clear entre deux Stories.

@@ -1,0 +1,36 @@
+Oui, l'agent peut faire ces trois étapes lui-même, sans passer par run_agent.py. Lancez-le dans Git Bash :
+
+bash
+cd /c/istqb/GENAI/student-qa-agent
+copilot --agent student-qa
+
+Donnez-lui ensuite ces demandes une par une, en attendant la fin de chacune.
+
+1. Créer le projet
+****************
+Crée le projet Jira défini dans config/project.yaml. Montre-moi d'abord le precheck et attends ma confirmation.
+****************
+Il doit afficher projetStudentA4, la clé STUA4 et Written to Jira: NO. Si c'est correct, répondez :
+
+Je confirme la création du projet STUA4
+
+Acceptez l'appel de create_jira_project. Résultat attendu : PROJECT_CREATED.
+
+2. Analyser la spécification
+****************
+Analyse la spécification définie dans config/project.yaml avec la skill requirement-analysis. Si tu ne peux pas lire le PDF directement, extrais son texte avec C:\Python314\python.exe et pypdf. Enregistre le backlog dans output/stories/backlog.md. Ne crée rien dans Jira.
+****************
+Il demandera votre accord pour lancer Python et écrire le fichier. Relisez ensuite backlog.md : il doit contenir US-01 à US-06, et signaler que EF-07 n'a pas de Story.
+
+3. Vérifier avant la création
+***********************
+Vérifie le backlog sans rien écrire dans Jira : compare chaque Story de output/stories/backlog.md avec la spécification, contrôle que le projet accepte les Stories et les sous-tâches, puis appelle create_jira_story sans confirmed pour chaque Story. Donne-moi un tableau : Story, exigence, conforme ou non, déjà dans Jira ou non.
+************************
+Chaque Story doit renvoyer JIRA_STORY_PRECHECK et Written to Jira: NO.
+
+Règles à suivre
+À l'étape 3, lisez les paramètres avant d'accepter : si vous voyez confirmed: true, refusez.
+Ne choisissez pas « don't ask again » pour les outils create_....
+Tapez /usage à la fin pour voir ce que les trois étapes ont consommé.
+
+Agent ou script ? L'agent convient bien pour une démonstration ou une formation, car on voit son raisonnement et on peut le corriger. Le script convient mieux à l'automatisation : il suit toujours le même ordre, et seule l'analyse consomme des crédits. Utilisez l'un ou l'autre pour un même projet : run_agent.py creer a besoin d'un backlog.json, que l'agent ne produit pas ici.

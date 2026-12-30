@@ -39,3 +39,4 @@ automation:
 jenkins:
   job: student-ci-test
   url: http://localhost:8084
+  n8n_webhook_credential_id: n8n-webhook-basic-auth

@@ -98,7 +98,14 @@ Ask:
 
 "Do you confirm the creation of these Jira Stories?"
 
-Do not call the Jira Story creation tool until the user explicitly confirms.
+Do not call the Jira Story creation tool with `confirmed=true` until the user
+explicitly confirms.
+
+## Confirmation parameter
+
+`create_jira_story` writes nothing unless it receives `confirmed=true`. Call it first
+without `confirmed` to obtain `JIRA_STORY_PRECHECK`, show it to the user, and
+pass `confirmed=true` only after the user explicitly confirms.
 
 ## Creation rules
 
@@ -113,9 +120,7 @@ Do not call the Jira Story creation tool until the user explicitly confirms.
 
 ## Expected project
 
-Project key:
-
-STUA1
+Use the project key defined at `project.key` in config/project.yaml.
 
 ## Expected backlog from current specification
 

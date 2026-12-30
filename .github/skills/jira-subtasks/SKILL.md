@@ -47,7 +47,7 @@ Every subtask must be attached to the correct parent Story.
 Example:
 
 Parent:
-STUA1-1
+<PROJECT_KEY>-1
 
 Subtasks:
 
@@ -67,7 +67,7 @@ Example:
 
 EF-01
   -> US-01
-      -> STUA1-1
+      -> <PROJECT_KEY>-1
           -> Development
           -> Unit Test
           -> Integration Test
@@ -112,7 +112,14 @@ Ask:
 
 "Do you confirm the creation of these Jira subtasks?"
 
-Do not call create_jira_subtask until the user explicitly confirms.
+Do not call create_jira_subtask with `confirmed=true` until the user explicitly
+confirms.
+
+## Confirmation parameter
+
+`create_jira_subtask` writes nothing unless it receives `confirmed=true`. Call it first
+without `confirmed` to obtain `JIRA_SUBTASK_PRECHECK`, show it to the user, and
+pass `confirmed=true` only after the user explicitly confirms.
 
 ## Creation order
 

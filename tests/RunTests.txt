@@ -1,0 +1,14 @@
+/*****installation****/
+/c/Python314/python.exe -m pip install -r requirements.txt
+/c/Python314/python.exe -m unittest tests.test_jira_server tests.test_jenkins_server
+
+/*****verification****/
+cd /c/istqb/GENAI/student-qa-agent
+copilot --version
+/c/Python314/python.exe -m pip install -r requirements.txt
+
+
+
+/****se connecter a copilote****/
+
+copilot --agent student-qa 

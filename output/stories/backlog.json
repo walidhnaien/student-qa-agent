@@ -1,0 +1,63 @@
+{
+  "stories": [
+    {
+      "story_id": "US-01",
+      "requirement_id": "EF-01",
+      "summary": "Créer un étudiant",
+      "description": "En tant qu'utilisateur, je souhaite créer un étudiant afin de l'ajouter à la liste.",
+      "acceptance_criteria": "Scénario : Création d'un étudiant avec des données valides\nÉtant donné que je suis sur la page de gestion des étudiants\nLorsque je renseigne tous les champs obligatoires avec des valeurs valides et que je soumets le formulaire\nAlors l'étudiant est enregistré\nEt il apparaît dans la liste des étudiants",
+      "clarifications": "TO_BE_CLARIFIED : quels champs sont obligatoires, quelles règles de validation s'appliquent (formats, longueurs et unicité de l'e-mail), et la classe est-elle une saisie libre ou une liste de valeurs ?"
+    },
+    {
+      "story_id": "US-02",
+      "requirement_id": "EF-02",
+      "summary": "Valider les champs",
+      "description": "En tant qu'utilisateur, je souhaite être averti des erreurs de saisie afin de corriger mes données avant l'enregistrement.",
+      "acceptance_criteria": "Scénario : Soumission avec un champ obligatoire vide\nÉtant donné que je suis sur le formulaire de création\nLorsque je laisse un champ obligatoire vide et que je soumets le formulaire\nAlors un message d'erreur est affiché\nEt aucun étudiant n'est créé",
+      "clarifications": "TO_BE_CLARIFIED : règles précises de validation des champs et texte ou langue des messages d'erreur."
+    },
+    {
+      "story_id": "US-03",
+      "requirement_id": "EF-03",
+      "summary": "Lister les étudiants",
+      "description": "En tant qu'utilisateur, je souhaite consulter la liste des étudiants afin de connaître les étudiants enregistrés.",
+      "acceptance_criteria": "Scénario : Affichage de la liste\nÉtant donné que des étudiants existent dans le système\nLorsque j'ouvre la page de gestion des étudiants\nAlors la liste affiche tous les étudiants enregistrés sous forme de tableau avec les colonnes ID, Prénom, Nom, Email, Classe et Action\nEt le message « Chargement... » est affiché pendant la récupération des données",
+      "clarifications": "TO_BE_CLARIFIED : la liste doit-elle prévoir tri, recherche ou pagination ?"
+    },
+    {
+      "story_id": "US-04",
+      "requirement_id": "EF-04",
+      "summary": "Actualiser la liste",
+      "description": "En tant qu'utilisateur, je souhaite actualiser la liste afin de voir les données les plus récentes.",
+      "acceptance_criteria": "Scénario : Actualisation de la liste\nÉtant donné que la liste des étudiants est affichée\nLorsque je demande l'actualisation de la liste\nAlors la liste est rechargée depuis le serveur",
+      "clarifications": ""
+    },
+    {
+      "story_id": "US-05",
+      "requirement_id": "EF-05",
+      "summary": "Supprimer un étudiant",
+      "description": "En tant qu'utilisateur, je souhaite supprimer un étudiant afin de retirer une entrée devenue inutile ou erronée.",
+      "acceptance_criteria": "Scénario : Suppression d'un étudiant\nÉtant donné qu'un étudiant figure dans la liste\nLorsque je supprime cet étudiant\nAlors il disparaît de la liste\nEt il n'existe plus dans la base de données",
+      "clarifications": "TO_BE_CLARIFIED : une confirmation est-elle demandée avant la suppression ?"
+    },
+    {
+      "story_id": "US-06",
+      "requirement_id": "EF-06",
+      "summary": "Conserver les données",
+      "description": "En tant qu'utilisateur, je souhaite que mes données soient conservées afin de les retrouver après un redémarrage.",
+      "acceptance_criteria": "Scénario : Persistance après redémarrage\nÉtant donné qu'un étudiant a été créé\nLorsque les services sont arrêtés puis redémarrés sans suppression des volumes\nAlors l'étudiant est toujours présent dans la liste",
+      "clarifications": ""
+    }
+  ],
+  "ambiguities": [
+    "Les champs visibles sont Prénom, Nom, Email et Classe : lesquels sont obligatoires, et la Classe est-elle une saisie libre ou une liste de valeurs ?",
+    "Quelles sont les règles de validation précises (formats, longueurs, unicité de l'e-mail) ?",
+    "La modification d'un étudiant est-elle prévue ?",
+    "Une confirmation est-elle demandée avant la suppression ?",
+    "Y a-t-il une authentification ou plusieurs rôles ?",
+    "La liste doit-elle prévoir tri, recherche ou pagination ?",
+    "Quelles sont les cibles de performance et de volumétrie attendues ?",
+    "Quels messages d'erreur doivent être affichés (langue, texte) ?",
+    "EF-07 (exposer une API REST pour les opérations sur les étudiants) n'est associé à aucune User Story dans la spécification. Les routes et méthodes HTTP sont présentées comme des hypothèses à confirmer."
+  ]
+}

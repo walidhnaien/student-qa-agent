@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "jira_issue_key": "STUA4-1",
+      "previous_points": null,
+      "new_points": 1,
+      "triggering_issue": "CONFIRMED_ESTIMATION_PLAN",
+      "reason": "Existing functionality adjustment; limited scope and evidence from application repository",
+      "technical_evidence": "Frontend and backend implementations already exist; remaining work is adjustment and test coverage",
+      "approval_status": "APPROVED_BY_USER",
+      "jira_update_status": "UPDATED",
+      "date": "2026-12-27T10:29:32.508952+00:00"
+    },
+    {
+      "jira_issue_key": "STUA4-2",
+      "previous_points": null,
+      "new_points": 1,
+      "triggering_issue": "CONFIRMED_ESTIMATION_PLAN",
+      "reason": "Existing functionality adjustment; limited scope and evidence from application repository",
+      "technical_evidence": "Frontend and backend implementations already exist; remaining work is adjustment and test coverage",
+      "approval_status": "APPROVED_BY_USER",
+      "jira_update_status": "UPDATED",
+      "date": "2026-12-27T10:29:32.577728+00:00"
+    },
+    {
+      "jira_issue_key": "STUA4-3",
+      "previous_points": null,
+      "new_points": 1,
+      "triggering_issue": "CONFIRMED_ESTIMATION_PLAN",
+      "reason": "Existing functionality adjustment; limited scope and evidence from application repository",
+      "technical_evidence": "Frontend and backend implementations already exist; remaining work is adjustment and test coverage",
+      "approval_status": "APPROVED_BY_USER",
+      "jira_update_status": "UPDATED",
+      "date": "2026-12-27T10:29:32.699827+00:00"
+    },
+    {
+      "jira_issue_key": "STUA4-4",
+      "previous_points": null,
+      "new_points": 1,
+      "triggering_issue": "CONFIRMED_ESTIMATION_PLAN",
+      "reason": "Existing functionality adjustment; limited scope and evidence from application repository",
+      "technical_evidence": "Frontend and backend implementations already exist; remaining work is adjustment and test coverage",
+      "approval_status": "APPROVED_BY_USER",
+      "jira_update_status": "UPDATED",
+      "date": "2026-12-27T10:29:32.794292+00:00"
+    },
+    {
+      "jira_issue_key": "STUA4-5",
+      "previous_points": null,
+      "new_points": 1,
+      "triggering_issue": "CONFIRMED_ESTIMATION_PLAN",
+      "reason": "Existing functionality adjustment; limited scope and evidence from application repository",
+      "technical_evidence": "Frontend and backend implementations already exist; remaining work is adjustment and test coverage",
+      "approval_status": "APPROVED_BY_USER",
+      "jira_update_status": "UPDATED",
+      "date": "2026-12-27T10:29:33.060000+00:00"
+    },
+    {
+      "jira_issue_key": "STUA4-6",
+      "previous_points": null,
+      "new_points": 1,
+      "triggering_issue": "CONFIRMED_ESTIMATION_PLAN",
+      "reason": "Existing functionality adjustment; limited scope and evidence from application repository",
+      "technical_evidence": "Frontend and backend implementations already exist; remaining work is adjustment and test coverage",
+      "approval_status": "APPROVED_BY_USER",
+      "jira_update_status": "UPDATED",
+      "date": "2026-12-27T10:29:33.113380+00:00"
+    }
+  ]
+}

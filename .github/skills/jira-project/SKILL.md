@@ -26,19 +26,13 @@ The project configuration is the source of truth.
 
 ## Expected project
 
-The expected configuration is:
+Read these values from the `project` section of config/project.yaml.
+Never assume or reuse a value from another project:
 
-Project name:
-projetStudentA1
-
-Project key:
-STUA1
-
-Project type:
-software
-
-Methodology:
-scrum
+- Project name: `project.name`
+- Project key: `project.key`
+- Project type: `project.type`
+- Methodology: `project.methodology`
 
 ## Safety rules
 
@@ -56,6 +50,12 @@ Then ask:
 "Do you confirm the creation of this Jira project?"
 
 Only execute the creation tool after explicit confirmation.
+
+## Confirmation parameter
+
+`create_jira_project` writes nothing unless it receives `confirmed=true`. Call it first
+without `confirmed` to obtain `JIRA_PROJECT_PRECHECK`, show it to the user, and
+pass `confirmed=true` only after the user explicitly confirms.
 
 ## Validation rules
 

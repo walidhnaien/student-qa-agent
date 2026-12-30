@@ -1,5 +1,6 @@
 import os
 import re
+import textwrap
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import quote, urljoin, urlparse
@@ -19,6 +20,7 @@ GITHUB_API_URL = "https://api.github.com"
 JIRA_KEY_PATTERN = re.compile(r"[A-Z][A-Z0-9]+-\d+")
 TEST_BRANCH_PATTERN = re.compile(r"test/([A-Z][A-Z0-9]+-\d+)")
 TRUSTED_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+DEFAULT_N8N_WEBHOOK_CREDENTIAL_ID = "n8n-webhook-basic-auth"
 
 load_dotenv(dotenv_path=ENV_FILE, override=False)
 
@@ -115,6 +117,15 @@ def get_jenkins_settings():
             "Jenkins branch_parameter must be a non-empty parameter name."
         )
 
+    webhook_credential_id = jenkins.get("n8n_webhook_credential_id")
+    if (
+        not isinstance(webhook_credential_id, str)
+        or not re.fullmatch(r"[A-Za-z0-9_.-]+", webhook_credential_id.strip())
+    ):
+        raise JenkinsIntegrationError(
+            "Jenkins n8n_webhook_credential_id must be a valid credential ID."
+        )
+
     parsed_url = urlparse(base_url.strip())
     if (
         parsed_url.scheme not in ("http", "https")
@@ -143,6 +154,7 @@ def get_jenkins_settings():
             if isinstance(branch_parameter, str)
             else None
         ),
+        "n8n_webhook_credential_id": webhook_credential_id.strip(),
     }
 
 
@@ -539,6 +551,128 @@ def get_script_setting(script, name):
     return matches[0]
 
 
+def configure_n8n_webhook_auth(script, credential_id):
+    has_webhook = "N8N_WEBHOOK" in script
+    post_count = len(re.findall(r"\bInvoke-RestMethod\b", script, re.IGNORECASE))
+    if not has_webhook and post_count == 0:
+        return script
+    if not has_webhook or post_count != 1:
+        raise JenkinsIntegrationError(
+            "Pipeline n8n notification must define one webhook and one POST."
+        )
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", credential_id):
+        raise JenkinsIntegrationError(
+            "Jenkins n8n webhook credential ID is invalid."
+        )
+
+    is_configured = (
+        "withCredentials([usernamePassword(" in script
+        and f"credentialsId: '{credential_id}'" in script
+        and '"$($env:N8N_USERNAME):$($env:N8N_PASSWORD)"' in script
+        and "usernameVariable: 'N8N_USERNAME'" in script
+        and "passwordVariable: 'N8N_PASSWORD'" in script
+        and '-Headers @{ Authorization = "Basic $authHeader" }' in script
+        and "[System.Convert]::ToBase64String($authBytes)" in script
+    )
+    if is_configured:
+        return script
+    if any(
+        marker in script
+        for marker in (
+            "withCredentials(",
+            "N8N_USERNAME",
+            "N8N_PASSWORD",
+            "$authHeader",
+        )
+    ):
+        raise JenkinsIntegrationError(
+            "Pipeline n8n notification has a partial authentication setup."
+        )
+
+    powershell_pattern = re.compile(
+        r"(?ms)^(?P<indent>[ \t]*)powershell\s+'''"
+        r"(?P<body>.*?)^(?P<closing_indent>[ \t]*)'''"
+    )
+    matching_steps = [
+        match
+        for match in powershell_pattern.finditer(script)
+        if re.search(r"\bInvoke-RestMethod\b", match.group("body"), re.I)
+    ]
+    if len(matching_steps) != 1:
+        raise JenkinsIntegrationError(
+            "Pipeline n8n POST must be inside one PowerShell step."
+        )
+
+    step = matching_steps[0]
+    body = step.group("body")
+    invoke_pattern = re.compile(
+        r"(?im)^(?P<indent>[ \t]*)Invoke-RestMethod\s+`[ \t]*$"
+    )
+    invoke = invoke_pattern.search(body)
+    content_type_pattern = re.compile(
+        r'(?im)^(?P<indent>[ \t]*)-ContentType\s+"application/json"\s+`[ \t]*$'
+    )
+    content_type = content_type_pattern.search(body)
+    if invoke is None or content_type is None:
+        raise JenkinsIntegrationError(
+            "Pipeline n8n POST does not match the supported PowerShell format."
+        )
+
+    indent = invoke.group("indent")
+    auth_setup = (
+        f"{indent}$authBytes = [System.Text.Encoding]::UTF8.GetBytes(\n"
+        f'{indent}    "$($env:N8N_USERNAME):$($env:N8N_PASSWORD)"\n'
+        f"{indent})\n"
+        f"{indent}$authHeader = "
+        "[System.Convert]::ToBase64String($authBytes)\n"
+    )
+    body = body[:invoke.start()] + auth_setup + body[invoke.start():]
+    content_type = content_type_pattern.search(body)
+    body = (
+        body[:content_type.start()]
+        + content_type.group(0)
+        + "\n"
+        + content_type.group("indent")
+        + '-Headers @{ Authorization = "Basic $authHeader" } `'
+        + body[content_type.end():]
+    )
+
+    updated_step = (
+        f"{step.group('indent')}powershell '''"
+        f"{body}{step.group('closing_indent')}'''"
+    )
+    wrapper_indent = step.group("indent")
+    wrapped_step = (
+        f"{wrapper_indent}withCredentials([usernamePassword(\n"
+        f"{wrapper_indent}    credentialsId: '{credential_id}',\n"
+        f"{wrapper_indent}    usernameVariable: 'N8N_USERNAME',\n"
+        f"{wrapper_indent}    passwordVariable: 'N8N_PASSWORD'\n"
+        f"{wrapper_indent})]) {{\n"
+        f"{textwrap.indent(updated_step, wrapper_indent + '    ')}\n"
+        f"{wrapper_indent}}}"
+    )
+    return script[:step.start()] + wrapped_step + script[step.end():]
+
+
+def has_authenticated_n8n_webhook(script, credential_id):
+    if "N8N_WEBHOOK" not in script and not re.search(
+        r"\bInvoke-RestMethod\b", script, re.IGNORECASE
+    ):
+        return True
+    return (
+        script.count("N8N_WEBHOOK") >= 1
+        and len(re.findall(r"\bInvoke-RestMethod\b", script, re.IGNORECASE))
+        == 1
+        and "withCredentials([usernamePassword(" in script
+        and f"credentialsId: '{credential_id}'" in script
+        and '"$($env:N8N_USERNAME):$($env:N8N_PASSWORD)"' in script
+        and "usernameVariable: 'N8N_USERNAME'" in script
+        and "passwordVariable: 'N8N_PASSWORD'" in script
+        and '-Headers @{ Authorization = "Basic $authHeader" }' in script
+        and "[System.Convert]::ToBase64String($authBytes)" in script
+    )
+
+
 def transform_branch_pipeline(
     source_xml,
     settings,
@@ -664,6 +798,13 @@ def transform_branch_pipeline(
             "Obsolete test repository settings remain in the Pipeline."
         )
 
+    script = configure_n8n_webhook_auth(
+        script,
+        settings.get(
+            "n8n_webhook_credential_id",
+            DEFAULT_N8N_WEBHOOK_CREDENTIAL_ID,
+        ),
+    )
     script_node.text = script
     properties = root.find("./properties")
     if properties is None:
@@ -1017,6 +1158,13 @@ def transform_existing_branch_job_config(
         script,
         settings["automation_repository"],
     )
+    script = configure_n8n_webhook_auth(
+        script,
+        settings.get(
+            "n8n_webhook_credential_id",
+            DEFAULT_N8N_WEBHOOK_CREDENTIAL_ID,
+        ),
+    )
     script_node.text = script
     remove_automatic_job_triggers(root)
 
@@ -1076,6 +1224,13 @@ def verify_branch_job_update_config(
         and bool(command.search(script))
         and bool(junit.search(script))
         and "returnStatus:" not in script
+        and has_authenticated_n8n_webhook(
+            script,
+            settings.get(
+                "n8n_webhook_credential_id",
+                DEFAULT_N8N_WEBHOOK_CREDENTIAL_ID,
+            ),
+        )
     )
 
 
@@ -1391,6 +1546,12 @@ def create_branch_test_job(
             jira_key,
             test_branch,
             settings,
+        ) or not has_authenticated_n8n_webhook(
+            ET.fromstring(created_config).findtext("./definition/script") or "",
+            settings.get(
+                "n8n_webhook_credential_id",
+                DEFAULT_N8N_WEBHOOK_CREDENTIAL_ID,
+            ),
         ):
             raise JenkinsIntegrationError(
                 "New Jenkins job was created but configuration verification failed."
@@ -1435,7 +1596,10 @@ def update_branch_test_job(
                 f"Target job: {generated_job}\n"
                 "Target scope: generated branch-specific Student QA job only\n"
                 "Proposed changes: remove automatic triggers; enforce Maven "
-                "test execution and required JUnit reports\n"
+                "test execution and required JUnit reports; bind Jenkins "
+                "credential "
+                f"{settings.get('n8n_webhook_credential_id', DEFAULT_N8N_WEBHOOK_CREDENTIAL_ID)} "
+                "for the n8n Basic Auth notification\n"
                 "Write performed: NO\n"
                 "Explicit confirmation required: YES"
             )
@@ -1522,6 +1686,7 @@ def update_branch_test_job(
             f"JUnit report path: {settings['automation_repository']}/"
             "target/surefire-reports/*.xml\n"
             "Empty reports allowed: NO\n"
+            "n8n webhook Basic Auth: Jenkins credential bound; secret not logged\n"
             "Build triggered: NO\n"
             "Ready for build precheck: YES"
         )

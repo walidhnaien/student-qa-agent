@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "student-qa-jira": {
+      "type": "local",
+      "command": "C:\\Python314\\python.exe",
+      "args": ["C:\\istqb\\GENAI\\student-qa-agent\\MCP\\jira_server.py"],
+      "tools": ["*"]
+    },
+    "student-qa-jenkins": {
+      "type": "local",
+      "command": "C:\\Python314\\python.exe",
+      "args": ["C:\\istqb\\GENAI\\student-qa-agent\\MCP\\jenkins_server.py"],
+      "env": { "JENKINS_USER": "student-qa-admin" },
+      "tools": ["*"]
+    }
+  }
+}

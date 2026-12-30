@@ -1,0 +1,24 @@
+/c/Python314/python.exe -m pip install langgraph langgraph-checkpoint-SQLite
+Quand elle est terminée, vérifie que le script démarre (sans appel à Copilot ni à Jira) :
+/c/Python314/python.exe workflow/graph_agent.py schema
+S'il affiche le graphe, lance l'analyse :
+/c/Python314/python.exe workflow/graph_agent.py lancer
+backlog check
+/c/Python314/python.exe workflow/graph_agent.py reprendre
+Si reprendre reste bloqué sans afficher la question, donne la clé directement. Cette commande crée les Stories dans Jira sans autre question :
+/c/Python314/python.exe workflow/graph_agent.py reprendre --confirme STUA4
+
+Il te demande de taper STUA4, puis crée les Stories et les sous-tâches. Deux autres commandes existent : etat montre où en est l'exécution, et schema affiche le graphe en Mermaid, pratique pour ta formation.
+
+Ce que ça apporte par rapport à run_agent.py
+
+Relance automatique : si le JSON de Copilot est invalide, l'agent lui renvoie l'erreur. Il s'arrête après 3 essais, donc 3 appels Copilot au maximum par lancement.
+Reprise après une panne : si Jira tombe, reprendre repart de l'étape en échec sans refaire l'analyse ni consommer de nouveaux crédits.
+Contrôle avant création : si tu modifies le backlog après la vérification, rien n'est créé. Le script revérifie et te redemande confirmation.
+
+
+n8n
+{"stories":[{"story_id":"US-01","requirement_id":"EF-01","summary":"Ajouter un étudiant","description":"","acceptance_criteria":"Given When Then"}]}
+
+http://localhost:5678/workflow/ZJGRhOYmYhbCtEHD
+

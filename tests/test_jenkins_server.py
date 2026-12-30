@@ -99,6 +99,7 @@ class JenkinsServerTests(unittest.TestCase):
             "github_owner": "walidhnaien",
             "allowed_jobs": ["student-ci-test"],
             "branch_parameter": None,
+            "n8n_webhook_credential_id": "n8n-webhook-basic-auth",
         }
 
     def existing_branch_job_config(self):
@@ -424,6 +425,154 @@ class JenkinsServerTests(unittest.TestCase):
         self.assertIn("student-management-tests/target/surefire-reports", transformed)
         self.assertNotIn("student-management-Test", transformed)
         self.assertNotIn("TEST_BRANCH", transformed)
+
+    def test_n8n_webhook_transform_uses_jenkins_basic_auth_credential(self):
+        source_xml = self.SOURCE_JOB_XML.replace(
+            "        API_URL = 'http://localhost:8080/api/students'\n",
+            "        API_URL = 'http://localhost:8080/api/students'\n"
+            "        N8N_WEBHOOK =\n"
+            "            'http://localhost:5678/webhook/jenkins-qa'\n",
+        ).replace(
+            "            echo 'Notify and report final status'",
+            """            withEnv([]) {
+                powershell '''
+                    $payload = @{ status = "SUCCESS" } | ConvertTo-Json
+                    Invoke-RestMethod `
+                        -Uri $env:N8N_WEBHOOK `
+                        -Method POST `
+                        -ContentType "application/json" `
+                        -Body $payload `
+                        -TimeoutSec 10
+                '''
+            }""",
+        )
+        settings = self.branch_job_settings()
+        generated = jenkins_server.transform_branch_pipeline(
+            source_xml,
+            settings,
+            "STUA1-1",
+            "test/STUA1-1",
+            "student-ci-test-test-STUA1-1",
+        )
+        generated_script = ET.fromstring(generated).findtext(
+            "./definition/script"
+        )
+
+        self.assertTrue(
+            jenkins_server.has_authenticated_n8n_webhook(
+                generated_script,
+                "n8n-webhook-basic-auth",
+            )
+        )
+        self.assertIn(
+            "credentialsId: 'n8n-webhook-basic-auth'",
+            generated_script,
+        )
+        self.assertIn(
+            '-Headers @{ Authorization = "Basic $authHeader" }',
+            generated_script,
+        )
+        self.assertNotIn("N8N_PASSWORD: ", generated_script)
+
+    def test_n8n_webhook_auth_transform_is_idempotent_and_fails_closed(self):
+        script = """pipeline {
+    environment {
+        N8N_WEBHOOK = 'http://localhost:5678/webhook/jenkins-qa'
+    }
+    steps {
+        powershell '''
+            Invoke-RestMethod `
+                -Uri $env:N8N_WEBHOOK `
+                -Method POST `
+                -ContentType "application/json" `
+                -Body $payload `
+                -TimeoutSec 10
+        '''
+    }
+}"""
+        credential_id = "n8n-webhook-basic-auth"
+        configured = jenkins_server.configure_n8n_webhook_auth(
+            script,
+            credential_id,
+        )
+
+        self.assertEqual(
+            jenkins_server.configure_n8n_webhook_auth(
+                configured,
+                credential_id,
+            ),
+            configured,
+        )
+        self.assertTrue(
+            jenkins_server.has_authenticated_n8n_webhook(
+                configured,
+                credential_id,
+            )
+        )
+        self.assertFalse(
+            jenkins_server.has_authenticated_n8n_webhook(
+                script,
+                credential_id,
+            )
+        )
+        with self.assertRaises(jenkins_server.JenkinsIntegrationError):
+            jenkins_server.configure_n8n_webhook_auth(
+                script.replace("-Method POST `", "-Method POST `\n"
+                "                Invoke-RestMethod `"),
+                credential_id,
+            )
+
+    def test_existing_job_update_secures_legacy_n8n_notification(self):
+        root = ET.fromstring(self.existing_branch_job_config())
+        script_node = root.find("./definition/script")
+        script_node.text = script_node.text.replace(
+            "        API_URL = 'http://localhost:8080/api/students'",
+            "        API_URL = 'http://localhost:8080/api/students'\n"
+            "        N8N_WEBHOOK =\n"
+            "            'http://localhost:5678/webhook/jenkins-qa'",
+        ).replace(
+            "        echo 'Notify and report final status'",
+            """        withEnv([]) {
+            powershell '''
+                $payload = @{ status = "SUCCESS" } | ConvertTo-Json
+                Invoke-RestMethod `
+                    -Uri $env:N8N_WEBHOOK `
+                    -Method POST `
+                    -ContentType "application/json" `
+                    -Body $payload `
+                    -TimeoutSec 10
+            '''
+        }""",
+        )
+        current = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+        settings = self.branch_job_settings()
+
+        updated = jenkins_server.transform_existing_branch_job_config(
+            current,
+            settings,
+            "STUA1-1",
+            "test/STUA1-1",
+            "student-ci-test-test-STUA1-1",
+        )
+        updated_root = ET.fromstring(updated)
+        updated_script = updated_root.findtext("./definition/script")
+
+        self.assertTrue(
+            jenkins_server.verify_branch_job_update_config(
+                updated,
+                "student-ci-test-test-STUA1-1",
+                "STUA1-1",
+                "test/STUA1-1",
+                settings,
+            )
+        )
+        self.assertTrue(
+            jenkins_server.has_authenticated_n8n_webhook(
+                updated_script,
+                settings["n8n_webhook_credential_id"],
+            )
+        )
+        self.assertNotIn("password: '", updated_script)
 
     def test_branch_job_update_precheck_does_not_write(self):
         with patch.object(

@@ -1,6 +1,6 @@
 project:
-  name: projetStudentA1
-  key: STUA1
+  name: projetStudentA4
+  key: STUA4
   type: software
   methodology: scrum
 
@@ -39,3 +39,4 @@ automation:
 jenkins:
   job: student-ci-test
   url: http://localhost:8084
+  n8n_webhook_credential_id: n8n-webhook-basic-auth

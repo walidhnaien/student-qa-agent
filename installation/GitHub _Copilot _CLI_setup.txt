@@ -1,0 +1,5 @@
+winget install GitHub.Copilot
+C:\Python314\python.exe -m pip install "mcp>=2,<3" pypdf python-dotenv PyYAML requests
+
+cd /c/istqb/GENAI/student-qa-agent
+copilot --agent student-qa --add-dir "C:\istqb\GENAI\student-management-tests" --add-dir "C:\istqb\GENAI\student-management-system"

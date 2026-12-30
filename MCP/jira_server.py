@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 
 import requests
@@ -28,6 +29,13 @@ ENV_FILE = PROJECT_ROOT / ".env"
 CONFIG_FILE = PROJECT_ROOT / "config" / "project.yaml"
 
 load_dotenv(dotenv_path=ENV_FILE, override=True)
+
+# Every write tool returns a precheck ending with these lines, and writes
+# nothing, unless it is called with confirmed=True.
+CONFIRMATION_REQUIRED = (
+    "Written to Jira: NO\n"
+    "Explicit human confirmation required: YES"
+)
 
 
 # ==================================================
@@ -85,8 +93,139 @@ def get_project_config():
     return project
 
 
+def get_subtask_type_id(jira_url, auth, project_key):
+    """Return the ID of the subtask issue type of a Jira project."""
+
+    response = requests.get(
+        f"{jira_url}/rest/api/3/issue/createmeta/"
+        f"{project_key}/issuetypes",
+        auth=auth,
+        headers={"Accept": "application/json"},
+        timeout=30,
+    )
+
+    if response.status_code != 200:
+        raise RuntimeError(
+            "Subtask issue type lookup failed "
+            f"(HTTP {response.status_code}): {response.text}"
+        )
+
+    subtask_types = [
+        issue_type
+        for issue_type in response.json().get("issueTypes", [])
+        if issue_type.get("subtask") is True
+    ]
+
+    if not subtask_types:
+        raise RuntimeError(
+            f"No subtask issue type available in project {project_key}"
+        )
+
+    # A project may define several subtask types: prefer the standard one.
+    standard_names = {"subtask", "sub-task", "sous-tâche"}
+
+    for issue_type in subtask_types:
+        if issue_type.get("name", "").lower() in standard_names:
+            return issue_type["id"]
+
+    if len(subtask_types) > 1:
+        raise RuntimeError(
+            "Several subtask issue types found and none is standard: "
+            + ", ".join(str(t.get("name")) for t in subtask_types)
+        )
+
+    return subtask_types[0]["id"]
+
+
+def adf_to_text(node):
+    """Convert a Jira ADF document to plain text."""
+
+    if not isinstance(node, dict):
+        return ""
+
+    node_type = node.get("type")
+
+    if node_type == "text":
+        return node.get("text", "")
+
+    if node_type == "hardBreak":
+        return "\n"
+
+    text = "".join(
+        adf_to_text(child) for child in node.get("content", [])
+    )
+
+    if node_type == "listItem":
+        return f"- {text}"
+
+    if node_type in ("paragraph", "heading", "codeBlock"):
+        return f"{text}\n"
+
+    return text
+
+
+def discover_story_points_field(jira_url, auth, issue_key, fields):
+    """Discover the UI-visible Story Points field without hardcoding an ID."""
+
+    field_response = requests.get(
+        f"{jira_url}/rest/api/3/field",
+        auth=auth,
+        headers={"Accept": "application/json"},
+        timeout=30,
+    )
+    if field_response.status_code == 200:
+        field_metadata = field_response.json()
+        if not isinstance(field_metadata, list):
+            field_metadata = []
+
+        exact_candidates = [
+            metadata
+            for metadata in field_metadata
+            if str(metadata.get("name", "")).strip().lower() == "story points"
+        ]
+        for metadata in exact_candidates:
+            field_id = metadata.get("id")
+            if field_id:
+                return field_id, fields.get(field_id)
+
+        estimate_candidates = [
+            metadata
+            for metadata in field_metadata
+            if str(metadata.get("name", "")).strip().lower()
+            == "story point estimate"
+        ]
+        for metadata in estimate_candidates:
+            field_id = metadata.get("id")
+            if field_id:
+                return field_id, fields.get(field_id)
+
+    for candidate_id, value in fields.items():
+        normalized = candidate_id.lower()
+        if "story" in normalized and "point" in normalized:
+            return candidate_id, value
+
+    edit_response = requests.get(
+        f"{jira_url}/rest/api/3/issue/{issue_key}/editmeta",
+        auth=auth,
+        headers={"Accept": "application/json"},
+        timeout=30,
+    )
+    if edit_response.status_code == 200:
+        editable_fields = edit_response.json().get("fields", {})
+        for candidate_id, metadata in editable_fields.items():
+            name = str(metadata.get("name", "")).strip().lower()
+            if name == "story points":
+                return candidate_id, fields.get(candidate_id)
+        for candidate_id, metadata in editable_fields.items():
+            name = str(metadata.get("name", "")).strip().lower()
+            if "story point" in name:
+                return candidate_id, fields.get(candidate_id)
+
+    return None, None
+
+
 # ==================================================
-# READ-ONLY TOOL
+# READ-ONLY TOOLS
 # ==================================================
 
 @mcp.tool()
@@ -128,11 +267,206 @@ def test_jira_connection() -> str:
         )
 
 
+@mcp.tool()
+def get_jira_issue(issue_key: str) -> str:
+    """
+    Read a Jira issue: summary, type, status, parent, description
+    (including Acceptance Criteria) and subtasks.
+    Read-only operation.
+    """
+
+    try:
+        issue_key = issue_key.strip()
+
+        if not re.fullmatch(r"[A-Z][A-Z0-9_]+-\d+", issue_key):
+            return (
+                "ISSUE_LOOKUP_FAILED\n"
+                f"Jira Key: {issue_key}\n"
+                "Reason: Invalid Jira issue key."
+            )
+
+        jira_url, jira_email, jira_token = get_jira_credentials()
+
+        response = requests.get(
+            f"{jira_url}/rest/api/3/issue/{issue_key}",
+            auth=(jira_email, jira_token),
+            headers={"Accept": "application/json"},
+            params={
+                "fields":
+                    "summary,issuetype,status,parent,"
+                    "description,subtasks"
+            },
+            timeout=30,
+        )
+
+        if response.status_code != 200:
+            return (
+                "ISSUE_LOOKUP_FAILED\n"
+                f"Jira Key: {issue_key}\n"
+                f"HTTP status: {response.status_code}\n"
+                f"Reason: {response.text}"
+            )
+
+        data = response.json()
+        fields = data.get("fields", {})
+
+        lines = [
+            "ISSUE_FOUND",
+            f"Jira Key: {data.get('key', issue_key)}",
+            f"Type: {(fields.get('issuetype') or {}).get('name')}",
+            f"Status: {(fields.get('status') or {}).get('name')}",
+            f"Summary: {fields.get('summary')}",
+        ]
+
+        if fields.get("parent"):
+            lines.append(f"Parent: {fields['parent'].get('key')}")
+
+        description = adf_to_text(fields.get("description")).strip()
+        lines += ["", "Description:", description or "(empty)"]
+
+        lines += ["", "Subtasks:"]
+        subtasks = fields.get("subtasks") or []
+
+        for subtask in subtasks:
+            subtask_fields = subtask.get("fields", {})
+            lines.append(
+                f"{subtask.get('key')} | "
+                f"{subtask_fields.get('summary')} | "
+                f"{(subtask_fields.get('status') or {}).get('name')}"
+            )
+
+        if not subtasks:
+            lines.append("(none)")
+
+        return "\n".join(lines)
+
+    except Exception as e:
+        return (
+            "ISSUE_LOOKUP_FAILED\n"
+            f"Jira Key: {issue_key}\n"
+            f"Exception type: {type(e).__name__}\n"
+            f"Reason: {str(e)}"
+        )
+
+
+@mcp.tool()
+def search_jira_stories(jql: str = "", project_key: str = "") -> str:
+    """
+    Search Jira issues read-only. Use a JQL expression or project key.
+    """
+
+    try:
+        jira_url, jira_email, jira_token = get_jira_credentials()
+        clean_jql = jql.strip() or (
+            f'project = "{project_key}" AND issuetype = Story'
+            if project_key else ""
+        )
+        if not clean_jql:
+            return "STORY_SEARCH_FAILED\nReason: Missing JQL or project key."
+
+        response = requests.get(
+            f"{jira_url}/rest/api/3/search/jql",
+            auth=(jira_email, jira_token),
+            headers={"Accept": "application/json"},
+            params={
+                "jql": clean_jql,
+                "maxResults": 100,
+                "fields":
+                    "summary,issuetype,status,description,"
+                    "parent,subtasks",
+            },
+            timeout=30,
+        )
+        if response.status_code != 200:
+            return (
+                "STORY_SEARCH_FAILED\n"
+                f"HTTP status: {response.status_code}\n"
+                f"Reason: {response.text}"
+            )
+
+        lines = ["STORIES_FOUND"]
+        for issue in response.json().get("issues", []):
+            fields = issue.get("fields", {})
+            lines.append(
+                f"{issue.get('key')} | "
+                f"{(fields.get('issuetype') or {}).get('name')} | "
+                f"{(fields.get('status') or {}).get('name')} | "
+                f"{fields.get('summary')}"
+            )
+        if len(lines) == 1:
+            lines.append("(none)")
+        return "\n".join(lines)
+    except Exception as e:
+        return (
+            "STORY_SEARCH_FAILED\n"
+            f"Exception type: {type(e).__name__}\n"
+            f"Reason: {str(e)}"
+        )
+
+
+@mcp.tool()
+def get_story_points_field(issue_key: str) -> str:
+    """
+    Dynamically discover the Jira Story Points field for an issue.
+    Read-only operation.
+    """
+
+    try:
+        jira_url, jira_email, jira_token = get_jira_credentials()
+        issue_response = requests.get(
+            f"{jira_url}/rest/api/3/issue/{issue_key}",
+            auth=(jira_email, jira_token),
+            headers={"Accept": "application/json"},
+            params={"fields": "*all"},
+            timeout=30,
+        )
+        if issue_response.status_code != 200:
+            return (
+                "STORY_POINTS_FIELD_LOOKUP_FAILED\n"
+                f"Jira Key: {issue_key}\n"
+                f"HTTP status: {issue_response.status_code}\n"
+                f"Reason: {issue_response.text}"
+            )
+
+        issue = issue_response.json()
+        status = (
+            (issue.get("fields", {}).get("status") or {}).get("name", "")
+        )
+        fields = issue.get("fields", {})
+
+        field_id, current_value = discover_story_points_field(
+            jira_url,
+            (jira_email, jira_token),
+            issue_key,
+            fields,
+        )
+        if not field_id:
+            return (
+                "STORY_POINTS_FIELD_NOT_FOUND\n"
+                f"Jira Key: {issue_key}\n"
+                "Reason: No editable field named Story Points was found."
+            )
+        return (
+            "STORY_POINTS_FIELD_FOUND\n"
+            f"Jira Key: {issue_key}\n"
+            f"Status: {status}\n"
+            f"Field ID: {field_id}\n"
+            f"Current Story Points: {current_value if current_value is not None else '(unset)'}"
+        )
+    except Exception as e:
+        return (
+            "STORY_POINTS_FIELD_LOOKUP_FAILED\n"
+            f"Jira Key: {issue_key}\n"
+            f"Exception type: {type(e).__name__}\n"
+            f"Reason: {str(e)}"
+        )
+
+
 # ==================================================
 # PROJECT CREATION IMPLEMENTATION
 # ==================================================
 
-def _create_jira_project() -> str:
+def _create_jira_project(confirmed) -> str:
 
     jira_url, jira_email, jira_token = (
         get_jira_credentials()
@@ -179,6 +513,20 @@ def _create_jira_project() -> str:
             f"Step: CHECK_EXISTING_PROJECT\n"
             f"HTTP status: {check_response.status_code}\n"
             f"Reason: {check_response.text}"
+        )
+
+    # ----------------------------------------------
+    # Human confirmation
+    # ----------------------------------------------
+
+    if confirmed is not True:
+        return (
+            "JIRA_PROJECT_PRECHECK\n"
+            f"Project: {project_name}\n"
+            f"Key: {project_key}\n"
+            f"Type: {project_type}\n"
+            f"Methodology: {methodology}\n"
+            f"{CONFIRMATION_REQUIRED}"
         )
 
     # ----------------------------------------------
@@ -255,16 +603,18 @@ def _create_jira_project() -> str:
 # ==================================================
 
 @mcp.tool()
-def create_jira_project() -> str:
+def create_jira_project(confirmed: bool = False) -> str:
     """
     Create the Jira Scrum project defined in
     config/project.yaml.
 
     The project is not created if its key already exists.
+    Without confirmed=True, only a precheck is returned. Set
+    confirmed=True only after explicit human confirmation.
     """
 
     try:
-        return _create_jira_project()
+        return _create_jira_project(confirmed)
 
     except Exception as e:
         return (
@@ -282,13 +632,16 @@ def create_jira_story(
     summary: str,
     description: str,
     acceptance_criteria: str,
-    clarifications: str = ""
+    clarifications: str = "",
+    confirmed: bool = False
 ) -> str:
     """
     Create one Jira Story.
 
     The Story content must come from requirements analysis.
     The tool checks for duplicates before creation.
+    Without confirmed=True, only a precheck is returned. Set
+    confirmed=True only after explicit human confirmation.
     """
 
     try:
@@ -403,12 +756,24 @@ def create_jira_story(
 
         if clean_summary.lower().startswith(prefix.lower()):
             clean_summary = clean_summary[len(prefix):].strip()
+
+        final_summary = f"{story_id} - {clean_summary}"
+
+        if confirmed is not True:
+            return (
+                "JIRA_STORY_PRECHECK\n"
+                f"Project: {project_key}\n"
+                f"Requirement: {requirement_id}\n"
+                f"Summary: {final_summary}\n"
+                f"{CONFIRMATION_REQUIRED}"
+            )
+
         payload = {
             "fields": {
                 "project": {
                     "key": project_key
                 },
-                "summary": f"{story_id} - {summary}",
+                "summary": final_summary,
                 "description": adf_description,
                 "issuetype": {
                     "name": "Story"
@@ -431,7 +796,7 @@ def create_jira_story(
                 "STORY_CREATED\n"
                 f"Story: {story_id}\n"
                 f"Jira Key: {data.get('key')}\n"
-                f"Summary: {story_id} - {summary}"
+                f"Summary: {final_summary}"
             )
 
         return (
@@ -455,10 +820,14 @@ def create_jira_story(
 def update_jira_story(
     issue_key: str,
     story_id: str,
-    summary: str
+    summary: str,
+    confirmed: bool = False
 ) -> str:
     """
     Update the summary of an existing Jira Story.
+
+    Without confirmed=True, only a precheck is returned. Set
+    confirmed=True only after explicit human confirmation.
     """
 
     try:
@@ -481,6 +850,14 @@ def update_jira_story(
             clean_summary = clean_summary[len(prefix):].strip()
 
         final_summary = f"{story_id} - {clean_summary}"
+
+        if confirmed is not True:
+            return (
+                "JIRA_STORY_UPDATE_PRECHECK\n"
+                f"Jira Key: {issue_key}\n"
+                f"New summary: {final_summary}\n"
+                f"{CONFIRMATION_REQUIRED}"
+            )
 
         payload = {
             "fields": {
@@ -518,6 +895,122 @@ def update_jira_story(
     except Exception as e:
         return (
             "STORY_UPDATE_FAILED\n"
+            f"Jira Key: {issue_key}\n"
+            f"Exception type: {type(e).__name__}\n"
+            f"Reason: {str(e)}"
+        )
+
+
+@mcp.tool()
+def update_jira_story_points(
+    issue_key: str,
+    proposed_points: int,
+    confirmed: bool = False
+) -> str:
+    """
+    Update Story Points after dynamically discovering the Jira field.
+    Writes only when confirmed=True and never updates completed issues.
+    """
+
+    try:
+        if proposed_points not in (1, 2, 3, 5):
+            return (
+                "STORY_POINTS_UPDATE_FAILED\n"
+                f"Jira Key: {issue_key}\n"
+                f"Reason: Unauthorized Story Points value: {proposed_points}"
+            )
+
+        jira_url, jira_email, jira_token = get_jira_credentials()
+        auth = (jira_email, jira_token)
+        issue_response = requests.get(
+            f"{jira_url}/rest/api/3/issue/{issue_key}",
+            auth=auth,
+            headers={"Accept": "application/json"},
+            params={"fields": "*all"},
+            timeout=30,
+        )
+        if issue_response.status_code != 200:
+            return (
+                "STORY_POINTS_UPDATE_FAILED\n"
+                f"Jira Key: {issue_key}\n"
+                f"HTTP status: {issue_response.status_code}\n"
+                f"Reason: {issue_response.text}"
+            )
+
+        issue = issue_response.json()
+        fields = issue.get("fields", {})
+        status = (fields.get("status") or {}).get("name", "")
+        completed_statuses = {
+            "done",
+            "closed",
+            "resolved",
+            "complete",
+            "completed",
+            "terminé",
+            "termine",
+        }
+        if status.lower() in completed_statuses:
+            return (
+                "STORY_POINTS_UPDATE_PROTECTED\n"
+                f"Jira Key: {issue_key}\n"
+                f"Status: {status}\n"
+                "Reason: Completed or historical stories cannot be recalibrated."
+            )
+
+        field_id, current_value = discover_story_points_field(
+            jira_url,
+            auth,
+            issue_key,
+            fields,
+        )
+
+        if not field_id:
+            return (
+                "STORY_POINTS_UPDATE_FAILED\n"
+                f"Jira Key: {issue_key}\n"
+                "Reason: Story Points field could not be discovered."
+            )
+
+        if confirmed is not True:
+            return (
+                "JIRA_STORY_POINTS_PRECHECK\n"
+                f"Jira Key: {issue_key}\n"
+                f"Status: {status}\n"
+                f"Field ID: {field_id}\n"
+                f"Current Story Points: "
+                f"{current_value if current_value is not None else '(unset)'}\n"
+                f"Proposed Story Points: {proposed_points}\n"
+                f"{CONFIRMATION_REQUIRED}"
+            )
+
+        response = requests.put(
+            f"{jira_url}/rest/api/3/issue/{issue_key}",
+            auth=auth,
+            headers={
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+            },
+            json={"fields": {field_id: proposed_points}},
+            timeout=30,
+        )
+        if response.status_code == 204:
+            return (
+                "STORY_POINTS_UPDATED\n"
+                f"Jira Key: {issue_key}\n"
+                f"Field ID: {field_id}\n"
+                f"Story Points: {proposed_points}"
+            )
+
+        return (
+            "STORY_POINTS_UPDATE_FAILED\n"
+            f"Jira Key: {issue_key}\n"
+            f"Step: UPDATE_STORY_POINTS\n"
+            f"HTTP status: {response.status_code}\n"
+            f"Reason: {response.text}"
+        )
+    except Exception as e:
+        return (
+            "STORY_POINTS_UPDATE_FAILED\n"
             f"Jira Key: {issue_key}\n"
             f"Exception type: {type(e).__name__}\n"
             f"Reason: {str(e)}"
@@ -583,13 +1076,16 @@ def get_project_issue_types(project_key: str) -> str:
 def create_jira_subtask(
     project_key: str,
     parent_issue_key: str,
-    summary: str
+    summary: str,
+    confirmed: bool = False
 ) -> str:
     """
     Create one Jira subtask under an existing parent Story.
 
     The tool checks that the parent exists and prevents
     duplicate subtasks with the same summary.
+    Without confirmed=True, only a precheck is returned. Set
+    confirmed=True only after explicit human confirmation.
     """
 
     try:
@@ -696,6 +1192,20 @@ def create_jira_subtask(
                     f"{existing_subtask.get('key')}"
                 )
 
+        subtask_type_id = get_subtask_type_id(
+            jira_url,
+            auth,
+            project_key,
+        )
+
+        if confirmed is not True:
+            return (
+                "JIRA_SUBTASK_PRECHECK\n"
+                f"Parent: {parent_issue_key}\n"
+                f"Subtask: {clean_summary}\n"
+                f"{CONFIRMATION_REQUIRED}"
+            )
+
         # ------------------------------------------
         # Create subtask
         # ------------------------------------------
@@ -710,7 +1220,7 @@ def create_jira_subtask(
                 },
                 "summary": clean_summary,
                 "issuetype": {
-                    "id": "10035"
+                    "id": subtask_type_id
                 }
             }
         }

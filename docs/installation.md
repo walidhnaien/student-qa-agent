@@ -39,7 +39,12 @@ The Jenkins MCP server reads an optional Jenkins API token from
 `Path.home() / ".jenkinsToken"` and uses `JENKINS_USER` as the username. It
 only sends credentials to HTTPS endpoints or trusted localhost. The server
 provides read-only connection, job, and build status checks, plus the
-controlled `trigger_jenkins_job` and `create_branch_test_job` operations.
+controlled `trigger_jenkins_job`, `create_branch_test_job`, and
+`update_branch_test_job` operations.
+Set `jenkins.n8n_webhook_credential_id` to a Jenkins Username/Password
+credential ID matching the n8n webhook's Basic Auth credential. The secret
+stays in Jenkins; the branch pipeline binds it only for the webhook request and
+does not print it.
 Before using the trigger,
 present a `JENKINS_BUILD_PRECHECK` with the Jenkins URL, job, target branch,
 parameterization, GitHub repository, remote branch existence and latest commit,
@@ -61,6 +66,25 @@ changing that source job. First call it without confirmation to review the
 `JENKINS_JOB_CREATION_PRECHECK`; call it again with `confirmed=true` only
 after explicit human authorization. It is restricted to trusted localhost
 over HTTP, refuses to overwrite an existing job, and never starts a build.
+
+## Use the agent without an IDE
+
+Install GitHub Copilot CLI with `winget install GitHub.Copilot`, then run
+`copilot --agent student-qa` from this folder. Copilot CLI reads its MCP
+servers from `.mcp.json`, not from `.vscode/mcp.json`; update the absolute
+paths in `.mcp.json` if Python or this repository is located elsewhere.
+
+For a scripted workflow, run these commands in order:
+
+```powershell
+python workflow\run_agent.py analyser
+python workflow\run_agent.py verifier
+python workflow\run_agent.py creer
+```
+
+The Jira project must already exist. If it does not, create it first with
+`python scripts\jira\create_project.py`. The `Jenkinsfile` runs the same steps
+with a manual approval.
 
 ## Clone the sibling repositories
 
